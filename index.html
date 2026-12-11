@@ -383,6 +383,56 @@
     .float-card { display: none; }
     .scroll-ind { display: none; }
   }
+
+  /* Mobile usability and performance refinements */
+  @media (max-width: 760px) {
+    html { scroll-padding-top: 84px; }
+    body { overflow-x: clip; }
+    .container { width: calc(100% - 32px); }
+    section { padding: 68px 0; }
+    nav { gap: 5px; padding: 6px; }
+    nav .logo { flex: 0 0 38px; }
+    nav .cta-sm { padding: 9px 13px; font-size: 13px; }
+    nav.open { align-items: center; }
+    nav.open a.link { padding: 10px 14px; }
+    .hero { min-height: auto; padding: 116px 0 64px; }
+    .hero-grid { gap: 28px; }
+    .hero h1 { font-size: clamp(38px, 11vw, 64px); overflow-wrap: anywhere; }
+    .lead { font-size: 16px; }
+    .hero-actions { gap: 10px; }
+    .hero-actions .btn { flex: 1 1 100%; justify-content: center; }
+    .card { padding: 22px; }
+    .contact-grid { gap: 18px; }
+    .c-row { align-items: flex-start; gap: 12px; padding: 16px; }
+    .c-row > div:nth-child(2) { flex: 1 1 0; min-width: 0; }
+    .c-row strong, .c-row strong a { display: inline-block; max-width: 100%; overflow-wrap: anywhere; font-size: 13px; }
+    .c-row .copy { margin-left: auto; }
+    #contactForm { min-width: 0; }
+    #contactForm .row { grid-template-columns: 1fr; gap: 0; }
+    #contactForm .field input,
+    #contactForm .field textarea { font-size: 16px; }
+    #contactForm textarea { min-height: 150px; }
+    #contactForm button[type="submit"] { width: 100%; justify-content: center; }
+    .resume-cta { padding: 42px 22px; border-radius: 24px; }
+    .resume-cta p { font-size: 15px; }
+    .foot { flex-wrap: wrap; gap: 14px; text-align: center; justify-content: center; }
+    .foot .big { width: 100%; }
+    .blob { filter: blur(72px); opacity: .22; animation: none; }
+    .bg-noise, .spotlight { display: none; }
+    .card::before { display: none; }
+  }
+  @media (max-width: 380px) {
+    .container { width: calc(100% - 24px); }
+    nav { width: calc(100% - 16px); }
+    nav .cta-sm { padding: 8px 10px; font-size: 12px; }
+    .c-row .c-ic { width: 38px; height: 38px; font-size: 17px; }
+    .c-row { padding: 14px; }
+  }
+  @media (hover: none), (pointer: coarse) {
+    .magnetic, .tilt { transform: none !important; }
+    .card:hover { transform: none; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
     .reveal { opacity: 1; transform: none; filter: none; }
@@ -989,44 +1039,93 @@
   }));
 
   // ===== Contact form =====
-  // Get a free access key at https://web3forms.com (enter srikanth.parikibanda1@gmail.com) and paste it below.
-  // Until then the form opens the visitor's email app with the message pre-filled, so nothing is silently lost.
+  // Web3Forms sends messages to the email configured for this access key.
   const WEB3FORMS_KEY = 'dbfadfa0-ff1f-420e-833d-59c971169d33';
   const form = document.getElementById('contactForm');
   form.addEventListener('submit', async e => {
     e.preventDefault();
     if (!form.reportValidity()) return;
-    const d = Object.fromEntries(new FormData(form).entries());
-    if (d.botcheck) return;
-    const btn = form.querySelector('button[type=submit]');
-    const label = btn.innerHTML;
-    const fallbackMail = () => {
-      const subject = encodeURIComponent('Portfolio message from ' + d.name);
-      const body = encodeURIComponent(d.message + '\n\n— ' + d.name + (d.company ? ' (' + d.company + ')' : '') + '\n' + d.email);
-      location.href = 'mailto:srikanth.parikibanda1@gmail.com?subject=' + subject + '&body=' + body;
-    };
-    if (WEB3FORMS_KEY === 'YOUR_ACCESS_KEY_HERE') { showToast('Opening your email app…'); return fallbackMail(); }
+
+    const data = Object.fromEntries(new FormData(form).entries());
+    if (data.botcheck) return;
+
+    const button = form.querySelector('button[type="submit"]');
     const status = document.getElementById('formStatus');
-    const say = (msg, ok) => { status.style.color = ok ? '#4ade80' : '#f87171'; status.innerHTML = msg; };
-    btn.disabled = true; btn.textContent = 'Sending…'; say('', true);
+    const originalButton = button.innerHTML;
+    const email = 'srikanth.parikibanda1@gmail.com';
+    const subject = encodeURIComponent('Portfolio message from ' + data.name);
+    const body = encodeURIComponent(
+      data.message + '\n\n— ' + data.name +
+      (data.company ? ' (' + data.company + ')' : '') +
+      '\n' + data.email
+    );
+    const mailto = 'mailto:' + email + '?subject=' + subject + '&body=' + body;
+
+    const showStatus = (message, success) => {
+      status.replaceChildren();
+      status.style.color = success ? '#4ade80' : '#f87171';
+      status.append(document.createTextNode(message));
+    };
+
+    button.disabled = true;
+    button.textContent = 'Sending…';
+    status.textContent = 'Sending your message securely…';
+    status.style.color = 'var(--muted)';
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+
     try {
-      const r = await fetch('https://api.web3forms.com/submit', {
+      const response = await fetch('https://api.web3forms.com/submit', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        signal: controller.signal,
         body: JSON.stringify({
           access_key: WEB3FORMS_KEY,
-          subject: 'Portfolio message from ' + d.name,
+          subject: 'Portfolio message from ' + data.name,
           from_name: 'Portfolio Contact Form',
-          name: d.name, email: d.email, company: d.company || '-', message: d.message
+          name: data.name,
+          email: data.email,
+          company: data.company || '-',
+          message: data.message
         })
       });
-      let j = {}; try { j = await r.json(); } catch (_) {}
-      if (!r.ok || !j.success) throw new Error(j.message || ('Error ' + r.status));
-      form.reset(); say('Message sent — thank you! I will reply soon.', true); showToast('Message sent — thank you! ✓');
-    } catch (err) {
-      const reason = String(err.message || 'network error').replace(/[<>]/g, '');
-      say('Could not send (' + reason + '). Please email me directly: <a href="mailto:srikanth.parikibanda1@gmail.com" style="text-decoration:underline">srikanth.parikibanda1@gmail.com</a>', false);
-    } finally { btn.disabled = false; btn.innerHTML = label; }
+
+      let result;
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error('The email service returned an unreadable response.');
+      }
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'The email service rejected the request.');
+      }
+
+      form.reset();
+      showStatus('Message sent successfully. I will reply soon.', true);
+      showToast('Message sent — thank you! ✓');
+    } catch (error) {
+      const message = error.name === 'AbortError'
+        ? 'The request timed out.'
+        : (error.message || 'A network error occurred.');
+      showStatus('Your message was not sent. ' + message + ' ', false);
+
+      const fallback = document.createElement('a');
+      fallback.href = mailto;
+      fallback.textContent = 'Open your email app to send it instead.';
+      fallback.style.cssText = 'color:inherit;text-decoration:underline;font-weight:600';
+      fallback.addEventListener('click', () => {
+        showStatus('Your email app should open with the message filled in. Press Send there.', true);
+      });
+      status.append(fallback);
+    } finally {
+      clearTimeout(timeoutId);
+      button.disabled = false;
+      button.innerHTML = originalButton;
+    }
   });
 
   document.getElementById('yr').textContent = new Date().getFullYear();
